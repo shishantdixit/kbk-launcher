@@ -23,7 +23,8 @@ A calm Android Home screen with a lock built in.
 2. Open **KBK Launcher**, pick a style and the apps to lock.
 3. Make it your Home screen: Settings > Apps > Choose default apps > Home app > KBK Launcher.
 
-Long-press an empty spot on Home for launcher settings. Long-press an app for App info, Add to Home, Lock this app,
+In the Grid style, the **Search apps** bar and the **All apps** button sit above the dock; swiping up also opens All
+apps. Long-press an empty spot on Home for launcher settings. Long-press an app for App info, Add to Home, Lock this app,
 Move to folder, Hide and Uninstall.
 
 ## Build
@@ -32,4 +33,6 @@ Move to folder, Hide and Uninstall.
 ./gradlew :core:rules:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-The APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+Install `app/build/outputs/apk/release/app-release.apk` on phones (`./gradlew :app:assembleRelease`): it is optimised
+and much smoother than the debug APK. It is signed with the debug key, fine for installing by hand; a Play Store
+release needs its own signing key.

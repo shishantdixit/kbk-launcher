@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -92,6 +93,24 @@ class LauncherTest {
             waitForDescription("Social folder")
             compose.onNodeWithTag("launcher-dock").assertExists()
             save(scenario, "01-grid-home")
+        }
+    }
+
+    @Test fun searchBarOpensSearchWithTheKeyboardAndAllAppsButtonOpensTheList() {
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            waitForDescription("Social folder")
+            compose.onNodeWithTag("home-search").performClick()
+            waitFor("FOLDERS")
+            compose.waitForIdle()
+            compose.onNodeWithTag("launcher-search").assertIsFocused()
+            compose.onNodeWithTag("launcher-search").performTextInput("whats")
+            waitForDescription("WhatsApp")
+        }
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            waitForDescription("Social folder")
+            save(scenario, "01-grid-home")
+            compose.onNodeWithContentDescription("All apps").performClick()
+            waitFor("ALL APPS")
         }
     }
 

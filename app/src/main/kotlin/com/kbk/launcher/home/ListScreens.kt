@@ -159,10 +159,10 @@ fun LauncherHome(
         state.favourites.forEach { row ->
             AppRow(row, actions, state, height = type.rowHeight + 6, fontSize = type.favourite, showUsage = false, isFavourite = true)
         }
-        Column(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(top = 22.dp).clickable(onClick = onAllApps).semantics { contentDescription = "All apps" }, horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.width(36.dp).height(4.dp).background(LauncherColors.faint, RoundedCornerShape(2.dp)))
             Spacer(Modifier.height(8.dp))
-            Text("Swipe up for all apps", color = LauncherColors.quiet, fontSize = 13.sp)
+            Text("Swipe up or tap for all apps", color = LauncherColors.quiet, fontSize = 13.sp)
         }
     }
 }

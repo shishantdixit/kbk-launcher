@@ -44,7 +44,8 @@ import kotlinx.coroutines.launch
 
 sealed interface LauncherScreen {
     data object Home : LauncherScreen
-    data object Apps : LauncherScreen
+    /** All apps; [search] opens it with the keyboard up. */
+    data class Apps(val search: Boolean = false) : LauncherScreen
     data object Settings : LauncherScreen
     data object EndLock : LauncherScreen
     data class Unlock(val row: LauncherRow) : LauncherScreen
@@ -120,7 +121,7 @@ class LauncherActivity : ComponentActivity() {
                         AnimatedContent(
                             targetState = current,
                             transitionSpec = {
-                                if (targetState == LauncherScreen.Apps) {
+                                if (targetState is LauncherScreen.Apps) {
                                     (slideInVertically(tween(220)) { it / 6 } + fadeIn(tween(220))) togetherWith fadeOut(tween(120))
                                 } else {
                                     fadeIn(tween(180)) togetherWith (slideOutVertically(tween(180)) { it / 8 } + fadeOut(tween(160)))
@@ -133,8 +134,9 @@ class LauncherActivity : ComponentActivity() {
                                     GridHome(
                                         state = s,
                                         actions = actions,
-                                        onAllApps = { screen.value = LauncherScreen.Apps },
+                                        onAllApps = { screen.value = LauncherScreen.Apps() },
                                         onSettings = { screen.value = LauncherScreen.Settings },
+                                        onSearch = { screen.value = LauncherScreen.Apps(search = true) },
                                         onClock = { SystemActions.openClock(this@LauncherActivity) },
                                         onNotifications = { SystemActions.expandNotifications(this@LauncherActivity) },
                                     )
@@ -142,7 +144,7 @@ class LauncherActivity : ComponentActivity() {
                                     LauncherHome(
                                         state = s,
                                         actions = actions,
-                                        onAllApps = { screen.value = LauncherScreen.Apps },
+                                        onAllApps = { screen.value = LauncherScreen.Apps() },
                                         onSettings = { screen.value = LauncherScreen.Settings },
                                         onOpenDetox = { screen.value = LauncherScreen.Settings },
                                         onClock = { SystemActions.openClock(this@LauncherActivity) },
@@ -151,8 +153,8 @@ class LauncherActivity : ComponentActivity() {
                                         onDoubleTap = {},
                                     )
                                 }
-                                LauncherScreen.Apps -> if (grid) {
-                                    GridDrawer(s, actions, onBack = { screen.value = LauncherScreen.Home }, onSettings = { screen.value = LauncherScreen.Settings })
+                                is LauncherScreen.Apps -> if (grid) {
+                                    GridDrawer(s, actions, focusSearch = target.search, onBack = { screen.value = LauncherScreen.Home }, onSettings = { screen.value = LauncherScreen.Settings })
                                 } else {
                                     AllApps(s, actions, onBack = { screen.value = LauncherScreen.Home }, onSettings = { screen.value = LauncherScreen.Settings })
                                 }

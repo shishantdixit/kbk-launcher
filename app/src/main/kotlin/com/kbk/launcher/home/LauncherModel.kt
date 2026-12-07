@@ -100,6 +100,8 @@ class LauncherModel(private val application: Application) : ViewModel() {
         val defaultList = defaults ?: catalog.defaultFavourites().also { defaults = it }
         val favourites = LauncherRules.favourites(settings.favourites, installed, defaultList)
             .mapNotNull { pkg -> main.firstOrNull { it.app.packageName == pkg } }
+        // Icons first for what Home shows, then the rest, so nothing pops in while scrolling.
+        catalog.warmIcons(favourites.map { it.app.packageName } + main.map { it.app.packageName })
         LauncherState(
             rows = rows.filter { it.app.packageName !in settings.hidden },
             hiddenRows = rows.filter { it.app.packageName in settings.hidden },

@@ -38,14 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.graphics.drawable.toBitmap
 import com.kbk.launcher.container
 import com.kbk.launcher.rules.LauncherRules
 import kotlinx.coroutines.Dispatchers
@@ -54,9 +51,10 @@ import kotlinx.coroutines.withContext
 /** An installed app's icon, loaded off the main thread; optionally colourless. */
 @Composable
 fun AppIcon(packageName: String, modifier: Modifier = Modifier, greyscale: Boolean = false, alpha: Float = 1f) {
-    val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(null, packageName) {
-        value = withContext(Dispatchers.IO) { context.container.catalog.icon(packageName)?.toBitmap(144, 144)?.asImageBitmap() }
+    val catalog = LocalContext.current.container.catalog
+    // A cached icon draws in the first frame; only a missing one is loaded in the background.
+    val bitmap by produceState(catalog.cachedIcon(packageName), packageName) {
+        if (value == null) value = withContext(Dispatchers.IO) { catalog.iconBitmap(packageName) }
     }
     val image = bitmap
     val sized = modifier.size(40.dp)

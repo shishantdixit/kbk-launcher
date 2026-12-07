@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Search
@@ -47,7 +48,11 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
@@ -122,6 +127,7 @@ fun GridHome(
     actions: RowActions,
     onAllApps: () -> Unit,
     onSettings: () -> Unit,
+    onSearch: () -> Unit,
     onClock: () -> Unit,
     onNotifications: () -> Unit,
 ) {
@@ -152,22 +158,61 @@ fun GridHome(
         ) {
             ClockWidget(state, onClock)
             Spacer(Modifier.height(20.dp))
+            // One tile per folder fits on one screen, so Home never scrolls: a swipe up always opens All apps.
             LazyVerticalGrid(
                 columns = GridCells.Fixed(COLUMNS),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                userScrollEnabled = false,
             ) {
-                items(grid, key = { if (it is Tile.Folder) "f" + it.category.name else "a" + (it as Tile.App).row.app.key }) { tile ->
+                items(
+                    grid,
+                    key = { if (it is Tile.Folder) "f" + it.category.name else "a" + (it as Tile.App).row.app.key },
+                    contentType = { if (it is Tile.Folder) 0 else 1 },
+                ) { tile ->
                     when (tile) {
                         is Tile.Folder -> FolderTile(tile) { openFolder = tile }
                         is Tile.App -> AppTile(tile.row, state, actions)
                     }
                 }
             }
+            SearchRow(onSearch, onAllApps)
             Dock(dock, state, actions)
         }
         FolderPanel(openFolder, state, actions) { openFolder = null }
+    }
+}
+
+/** A search bar and an All apps button above the dock: one tap, no swipe needed (L-07, L-17). */
+@Composable
+private fun SearchRow(onSearch: () -> Unit, onAllApps: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .weight(1f)
+                .height(48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(LauncherColors.surface.copy(alpha = 0.72f))
+                .clickable(onClick = onSearch)
+                .padding(horizontal = 16.dp)
+                .testTag("home-search"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Search, contentDescription = null, tint = LauncherColors.quiet)
+            Spacer(Modifier.width(10.dp))
+            Text("Search apps", color = LauncherColors.quiet, fontSize = 15.sp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(LauncherColors.surface.copy(alpha = 0.72f))
+                .clickable(onClick = onAllApps)
+                .semantics { contentDescription = "All apps" },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Outlined.Apps, contentDescription = null, tint = LauncherColors.text) }
     }
 }
 
@@ -323,8 +368,16 @@ private fun FolderPanel(folder: Tile.Folder?, state: LauncherState, actions: Row
 // ---------- Grid drawer: search, folders, A–Z (L-05, L-07, L-16) ----------
 
 @Composable
-fun GridDrawer(state: LauncherState, actions: RowActions, onBack: () -> Unit, onSettings: () -> Unit) {
+fun GridDrawer(state: LauncherState, actions: RowActions, focusSearch: Boolean, onBack: () -> Unit, onSettings: () -> Unit) {
     var query by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focusSearch) {
+        if (focusSearch) {
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
     var openFolder by remember { mutableStateOf<Tile.Folder?>(null) }
     val folders = remember(state.rows) { tiles(state.rows).filterIsInstance<Tile.Folder>() }
     val results = remember(query, state.rows) { LauncherRules.search(state.rows, query) { it.app.label } }
@@ -355,7 +408,7 @@ fun GridDrawer(state: LauncherState, actions: RowActions, onBack: () -> Unit, on
                         focusedLeadingIconColor = LauncherColors.quiet,
                         unfocusedLeadingIconColor = LauncherColors.quiet,
                     ),
-                    modifier = Modifier.weight(1f).testTag("launcher-search"),
+                    modifier = Modifier.weight(1f).focusRequester(focus).testTag("launcher-search"),
                 )
                 IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Launcher settings", tint = LauncherColors.quiet) }
             }
@@ -369,12 +422,12 @@ fun GridDrawer(state: LauncherState, actions: RowActions, onBack: () -> Unit, on
                     if (results.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) { Text("No app matches \"$query\"", color = LauncherColors.quiet, modifier = Modifier.padding(top = 16.dp)) }
                     }
-                    items(results, key = { "r" + it.app.key }) { AppTile(it, state, actions) }
+                    items(results, key = { "r" + it.app.key }, contentType = { 1 }) { AppTile(it, state, actions) }
                 } else {
                     item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Folders") }
-                    items(folders, key = { "f" + it.category.name }) { folder -> FolderTile(folder) { openFolder = folder } }
+                    items(folders, key = { "f" + it.category.name }, contentType = { 0 }) { folder -> FolderTile(folder) { openFolder = folder } }
                     item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("All apps") }
-                    items(all, key = { "a" + it.app.key }) { AppTile(it, state, actions) }
+                    items(all, key = { "a" + it.app.key }, contentType = { 1 }) { AppTile(it, state, actions) }
                 }
             }
         }

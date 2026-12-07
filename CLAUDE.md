@@ -44,11 +44,16 @@ docs/screenshots/  written by LauncherTest (Robolectric); review them after UI c
 5. Privacy: no INTERNET, no Accessibility, nothing backed up. Show only real numbers.
 6. Colours only through `LauncherColors` (from `LocalLauncherPalette`); light themes get dark system bar icons.
 7. Back never closes Home; Home button returns to Home; loads run one at a time on IO.
+8. Smoothness: give phones the **release** APK (R8, ~1.5 MB, baseline profiles via `profileinstaller`), never the
+   debug one, which runs Compose much slower. Icons are cached as bitmaps (`AppCatalog.iconBitmap`, warmed in
+   `LauncherModel.load`) so scrolling never reloads them. Grid Home never scrolls, so a swipe up always opens All
+   apps; Home also has a Search bar and an All apps button above the dock (L-17).
 
 ## Conventions
 
 - Warnings are errors in Kotlin; lint must pass. Commit messages reference requirement IDs (L-xx, C-xx).
 - Room schema changes need a version bump and an `AutoMigration` (schemas in `app/schemas`).
-- Before pushing: `./gradlew :core:rules:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`
+- Before pushing: `./gradlew :core:rules:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease`
+  (release is signed with the debug key for hand installs; a Play Store build needs its own key)
   (`ANDROID_HOME` or `local.properties` `sdk.dir`).
 - No emulator in the cloud sandbox (no KVM): real-phone behaviour is checked by hand.

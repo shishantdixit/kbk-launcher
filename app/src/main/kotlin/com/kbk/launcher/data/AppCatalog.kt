@@ -19,6 +19,8 @@ import android.provider.Settings
 import android.provider.Telephony
 import android.telecom.TelecomManager
 import android.widget.Toast
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import com.kbk.launcher.rules.AppCategories
 import com.kbk.launcher.rules.Challenge
 import kotlinx.coroutines.channels.awaitClose
@@ -99,10 +101,32 @@ class AppCatalog(private val context: Context) {
         false
     }
 
+    /** Icons as ready-to-draw bitmaps, kept in memory so scrolling never reloads them (smoothness). */
+    private val iconCache = object : android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(16 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: androidx.compose.ui.graphics.ImageBitmap) = value.width * value.height * 4
+    }
+
+    fun cachedIcon(packageName: String): androidx.compose.ui.graphics.ImageBitmap? = iconCache.get(packageName)
+
+    /** Loads (or returns the cached) icon bitmap; call off the main thread. */
+    fun iconBitmap(packageName: String): androidx.compose.ui.graphics.ImageBitmap? {
+        iconCache.get(packageName)?.let { return it }
+        val bitmap = icon(packageName)?.toBitmap(ICON_PX, ICON_PX) ?: return null
+        bitmap.prepareToDraw()
+        return bitmap.asImageBitmap().also { iconCache.put(packageName, it) }
+    }
+
+    /** Fills the cache for these apps ahead of time, so Home and the drawer show icons at once. */
+    fun warmIcons(packages: Collection<String>) = packages.forEach { if (iconCache.get(it) == null) iconBitmap(it) }
+
     fun icon(packageName: String): Drawable? = try {
         pm.getApplicationIcon(packageName)
     } catch (_: PackageManager.NameNotFoundException) {
         null
+    }
+
+    companion object {
+        const val ICON_PX = 128
     }
 
     fun homePackages(): Set<String> =
